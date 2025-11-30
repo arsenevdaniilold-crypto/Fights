@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Морской бой - Telegram</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--tg-theme-bg-color, #1a237e);
+            color: var(--tg-theme-text-color, white);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: var(--tg-theme-secondary-bg-color, rgba(255, 255, 255, 0.1));
+            border-radius: 12px;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+            color: var(--tg-theme-button-color, #ffd54f);
+        }
+        
+        .game-phase {
+            text-align: center;
+            margin-bottom: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            padding: 12px;
+            background: var(--tg-theme-secondary-bg-color, rgba(25, 118, 210, 0.8));
+            border-radius: 10px;
+        }
+        
+        .battlefield {
+            background: var(--tg-theme-secondary-bg-color, rgba(13, 71, 161, 0.7));
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+        
+        .player-title {
+            text-align: center;
+            margin-bottom: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--tg-theme-button-color, #ffd54f);
+        }
+        
+        .battle-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 28px);
+            grid-template-rows: repeat(10, 28px);
+            gap: 1px;
+            margin: 0 auto;
+            justify-content: center;
+        }
+        
+        .cell {
+            width: 28px;
+            height: 28px;
+            background: var(--tg-theme-bg-color, rgba(66, 165, 245, 0.3));
+            border: 1px solid var(--tg-theme-hint-color, rgba(100, 181, 246, 0.5));
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            border-radius: 3px;
+        }
+        
+        .cell:active {
+            transform: scale(0.95);
+        }
+        
+        .cell.ship {
+            background: var(--tg-theme-button-color, #388e3c);
+        }
+        
+        .cell.hit {
+            background: #f44336;
+        }
+        
+        .cell.miss {
+            background: #78909c;
+        }
+        
+        .cell.hit::after {
+            content: "💥";
+            font-size: 12px;
+        }
+        
+        .cell.miss::after {
+            content: "•";
+            color: white;
+            font-size: 16px;
+        }
+        
+        .controls {
+            text-align: center;
+            margin: 15px 0;
+        }
+        
+        .btn {
+            background: var(--tg-theme-button-color, #ff9800);
+            color: var(--tg-theme-button-text-color, white);
+            border: none;
+            padding: 14px 20px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 6px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            width: 90%;
+            max-width: 300px;
+        }
+        
+        .btn:active {
+            transform: scale(0.98);
+        }
+        
+        .btn:disabled {
+            background: var(--tg-theme-hint-color, #666);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: var(--tg-theme-secondary-bg-color, #5c6bc0);
+        }
+        
+        .ship-controls {
+            text-align: center;
+            margin: 15px 0;
+        }
+        
+        .orientation-btn {
+            background: var(--tg-theme-secondary-bg-color, #7e57c2);
+            padding: 12px 18px;
+            margin: 8px;
+            width: auto;
+        }
+        
+        .ship-list {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 12px 0;
+            flex-wrap: wrap;
+        }
+        
+        .ship-item {
+            padding: 8px 12px;
+            background: var(--tg-theme-secondary-bg-color, rgba(30, 136, 229, 0.7));
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .ship-item.selected {
+            background: var(--tg-theme-button-color, #ff9800);
+        }
+        
+        .ship-item.placed {
+            background: #4caf50;
+            cursor: default;
+        }
+        
+        .shot-result {
+            text-align: center;
+            margin: 15px 0;
+            padding: 15px;
+            background: var(--tg-theme-secondary-bg-color, rgba(13, 71, 161, 0.8));
+            border-radius: 12px;
+            font-size: 16px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .coordinates {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 14px;
+            color: var(--tg-theme-button-color, #ffd54f);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .name-input {
+            background: var(--tg-theme-secondary-bg-color, rgba(30, 136, 229, 0.8));
+            border: 2px solid var(--tg-theme-button-color, #42a5f5);
+            border-radius: 8px;
+            padding: 14px;
+            color: var(--tg-theme-text-color, white);
+            font-size: 16px;
+            text-align: center;
+            margin: 8px;
+            width: 90%;
+            max-width: 280px;
+        }
+        
+        .name-input::placeholder {
+            color: var(--tg-theme-hint-color, rgba(255, 255, 255, 0.7));
+        }
+        
+        .winner-screen {
+            text-align: center;
+            padding: 30px;
+            background: var(--tg-theme-secondary-bg-color, #388e3c);
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+        
+        .winner-title {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: var(--tg-theme-button-color, #ffd54f);
+        }
+        
+        .winner-name {
+            font-size: 20px;
+            margin: 15px 0;
+            color: var(--tg-theme-text-color, white);
+        }
+        
+        /* Адаптация для Telegram */
+        .tg-button {
+            background: var(--tg-theme-button-color, #ff9800);
+            color: var(--tg-theme-button-text-color, white);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌊 Морской бой</h1>
+        </div>
+        
+        <div class="game-phase" id="gamePhase">Введите имена игроков</div>
+        
+        <!-- Экран ввода имен -->
+        <div id="nameScreen">
+            <div class="battlefield">
+                <div class="player-title">ВВЕДИТЕ ИМЕНА ИГРОКОВ</div>
+                <div style="text-align: center; margin: 20px 0;">
+                    <input type="text" class="name-input" id="player1Name" placeholder="Игрок 1" maxlength="15">
+                    <input type="text" class="name-input" id="player2Name" placeholder="Игрок 2" maxlength="15">
+                </div>
+                <div class="controls">
+                    <button class="btn tg-button" onclick="game.startGameWithNames()">Начать игру</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Фаза расстановки кораблей -->
+        <div id="placementPhase" class="hidden">
+            <div class="shot-result" id="placementMessage">
+                Игрок 1, расставьте ваши корабли
+            </div>
+            
+            <div class="battlefield">
+                <div class="player-title" id="placementTitle">ВАШЕ ПОЛЕ</div>
+                <div class="battle-grid" id="placementGrid"></div>
+                
+                <div class="ship-controls">
+                    <div style="margin-bottom: 8px; font-size: 14px;">Выберите корабль:</div>
+                    <div class="ship-list" id="shipList"></div>
+                    <button class="btn orientation-btn" onclick="game.toggleOrientation()">
+                        Ориентация: <span id="orientationText">Горизонтальная</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="game.randomPlaceShips()">Случайная расстановка</button>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button class="btn tg-button" onclick="game.finishPlacement()" id="readyBtn">Готово</button>
+            </div>
+        </div>
+        
+        <!-- Фаза боя -->
+        <div id="battlePhase" class="hidden">
+            <div class="shot-result" id="shotResult">
+                Игрок 1, ваш ход!
+            </div>
+            
+            <div class="battlefield">
+                <div class="player-title" id="enemyTitle">ПОЛЕ ПРОТИВНИКА</div>
+                <div class="battle-grid" id="enemyGrid"></div>
+                <div class="coordinates" id="lastShotCoords"></div>
+            </div>
+            
+            <div class="controls">
+                <button class="btn btn-secondary" onclick="game.pauseGame()">Пауза</button>
+                <button class="btn btn-secondary" onclick="game.endGame()">Главное меню</button>
+            </div>
+        </div>
+
+        <!-- Экран паузы -->
+        <div id="pauseScreen" class="hidden">
+            <div class="battlefield">
+                <div class="player-title">ИГРА НА ПАУЗЕ</div>
+                <div class="shot-result">
+                    Игра приостановлена
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn tg-button" onclick="game.resumeGame()">Продолжить</button>
+                <button class="btn btn-secondary" onclick="game.endGame()">Главное меню</button>
+            </div>
+        </div>
+
+        <!-- Экран победителя -->
+        <div id="winnerScreen" class="hidden">
+            <div class="winner-screen">
+                <div class="winner-title">🎉 ПОБЕДА! 🎉</div>
+                <div class="winner-name" id="winnerNameDisplay">Игрок</div>
+                <div style="font-size: 16px; margin: 15px 0;">
+                    одержал победу в морской битве!
+                </div>
+                <div class="controls">
+                    <button class="btn tg-button" onclick="game.restartGame()">Новая игра</button>
+                    <button class="btn btn-secondary" onclick="game.endGame()">Главное меню</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        
+        class BattleshipGame {
+            constructor() {
+                this.gridSize = 10;
+                this.ships = [
+                    { name: "Авианосец", size: 4, count: 1 },
+                    { name: "Линкор", size: 3, count: 2 },
+                    { name: "Эсминец", size: 2, count: 3 },
+                    { name: "Катер", size: 1, count: 4 }
+                ];
+                
+                this.players = {
+                    1: { grid: [], ships: [], ready: false, name: "Игрок 1" },
+                    2: { grid: [], ships: [], ready: false, name: "Игрок 2" }
+                };
+                
+                this.currentPlayer = 1;
+                this.gamePhase = 'names';
+                this.selectedShip = null;
+                this.shipOrientation = 'horizontal';
+                
+                this.initializeTelegram();
+                this.initializeGame();
+            }
+            
+            initializeTelegram() {
+                // Расширяем на весь экран
+                tg.expand();
+                
+                // Используем тему Telegram
+                document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color || '#1a237e');
+                document.documentElement.style.setProperty('--tg-theme-text-color', tg.themeParams.text_color || 'white');
+                document.documentElement.style.setProperty('--tg-theme-hint-color', tg.themeParams.hint_color || '#aaaaaa');
+                document.documentElement.style.setProperty('--tg-theme-link-color', tg.themeParams.link_color || '#ffa500');
+                document.documentElement.style.setProperty('--tg-theme-button-color', tg.themeParams.button_color || '#ff9800');
+                document.documentElement.style.setProperty('--tg-theme-button-text-color', tg.themeParams.button_text_color || 'white');
+                document.documentElement.style.setProperty('--tg-theme-secondary-bg-color', tg.themeParams.secondary_bg_color || '#2d3748');
+            }
+            
+            initializeGame() {
+                for (let playerId of [1, 2]) {
+                    this.players[playerId].grid = this.createEmptyGrid();
+                    this.players[playerId].ships = [];
+                    this.players[playerId].ready = false;
+                }
+                
+                this.showNameScreen();
+            }
+            
+            showNameScreen() {
+                this.gamePhase = 'names';
+                this.updateDisplay();
+            }
+            
+            startGameWithNames() {
+                const name1 = document.getElementById('player1Name').value.trim() || 'Игрок 1';
+                const name2 = document.getElementById('player2Name').value.trim() || 'Игрок 2';
+                
+                this.players[1].name = name1;
+                this.players[2].name = name2;
+                
+                this.gamePhase = 'placement';
+                this.currentPlayer = 1;
+                
+                this.createPlacementGrid();
+                this.createShipList();
+                this.updateDisplay();
+                this.showMessage(`${this.players[1].name}, расставьте ваши корабли`);
+                
+                // Вибрация при начале игры
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.impactOccurred('light');
+                }
+            }
+            
+            createEmptyGrid() {
+                return Array(this.gridSize).fill().map(() => Array(this.gridSize).fill(0));
+            }
+            
+            createPlacementGrid() {
+                const gridElement = document.getElementById('placementGrid');
+                gridElement.innerHTML = '';
+                
+                for (let y = 0; y < this.gridSize; y++) {
+                    for (let x = 0; x < this.gridSize; x++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.x = x;
+                        cell.dataset.y = y;
+                        
+                        cell.addEventListener('click', () => this.placeShip(x, y));
+                        cell.addEventListener('touchstart', (e) => {
+                            e.preventDefault();
+                            this.placeShip(x, y);
+                        });
+                        
+                        gridElement.appendChild(cell);
+                    }
+                }
+                this.updateGridDisplay();
+            }
+            
+            createShipList() {
+                const shipListElement = document.getElementById('shipList');
+                shipListElement.innerHTML = '';
+                
+                this.ships.forEach((ship, typeIndex) => {
+                    for (let i = 0; i < ship.count; i++) {
+                        const shipElement = document.createElement('div');
+                        shipElement.className = 'ship-item';
+                        shipElement.textContent = `${ship.size}`;
+                        shipElement.title = ship.name;
+                        shipElement.dataset.shipType = typeIndex;
+                        shipElement.dataset.shipIndex = i;
+                        
+                        shipElement.addEventListener('click', () => {
+                            if (!shipElement.classList.contains('placed')) {
+                                this.selectShip(typeIndex, i, shipElement);
+                            }
+                        });
+                        
+                        shipListElement.appendChild(shipElement);
+                    }
+                });
+            }
+            
+            selectShip(shipType, shipIndex, element) {
+                document.querySelectorAll('.ship-item.selected').forEach(item => {
+                    item.classList.remove('selected');
+                });
+                
+                this.selectedShip = { type: shipType, index: shipIndex };
+                element.classList.add('selected');
+                
+                // Вибрация при выборе корабля
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.selectionChanged();
+                }
+            }
+            
+            toggleOrientation() {
+                this.shipOrientation = this.shipOrientation === 'horizontal' ? 'vertical' : 'horizontal';
+                document.getElementById('orientationText').textContent = 
+                    this.shipOrientation === 'horizontal' ? 'Горизонтальная' : 'Вертикальная';
+            }
+            
+            placeShip(x, y) {
+                if (!this.selectedShip || this.players[this.currentPlayer].ready) return;
+                
+                const ship = this.ships[this.selectedShip.type];
+                const cells = this.getShipCells(x, y, ship.size, this.shipOrientation);
+                
+                if (!cells || !this.canPlaceShip(cells)) {
+                    this.showMessage('Нельзя разместить корабль здесь!');
+                    return;
+                }
+                
+                const shipData = {
+                    type: this.selectedShip.type,
+                    cells: cells,
+                    hits: 0
+                };
+                
+                cells.forEach(([cx, cy]) => {
+                    this.players[this.currentPlayer].grid[cy][cx] = 1;
+                });
+                
+                this.players[this.currentPlayer].ships.push(shipData);
+                
+                const shipElement = document.querySelector(
+                    `.ship-item[data-ship-type="${this.selectedShip.type}"][data-ship-index="${this.selectedShip.index}"]`
+                );
+                if (shipElement) {
+                    shipElement.classList.add('placed');
+                    shipElement.classList.remove('selected');
+                }
+                
+                this.selectedShip = null;
+                this.updateGridDisplay();
+                this.checkPlacementCompletion();
+                
+                // Вибрация при размещении корабля
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.impactOccurred('soft');
+                }
+            }
+            
+            getShipCells(startX, startY, size, orientation) {
+                const cells = [];
+                
+                for (let i = 0; i < size; i++) {
+                    let x, y;
+                    if (orientation === 'horizontal') {
+                        x = startX + i;
+                        y = startY;
+                    } else {
+                        x = startX;
+                        y = startY + i;
+                    }
+                    
+                    if (x >= this.gridSize || y >= this.gridSize) return null;
+                    cells.push([x, y]);
+                }
+                return cells;
+            }
+            
+            canPlaceShip(cells) {
+                const player = this.players[this.currentPlayer];
+                
+                for (let [x, y] of cells) {
+                    if (player.grid[y][x] !== 0) return false;
+                    
+                    for (let dx = -1; dx <= 1; dx++) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            
+                            if (nx >= 0 && nx < this.gridSize && ny >= 0 && ny < this.gridSize) {
+                                if (player.grid[ny][nx] !== 0) return false;
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+            
+            randomPlaceShips() {
+                const player = this.players[this.currentPlayer];
+                player.grid = this.createEmptyGrid();
+                player.ships = [];
+                
+                this.ships.forEach((ship, typeIndex) => {
+                    for (let i = 0; i < ship.count; i++) {
+                        let placed = false;
+                        let attempts = 0;
+                        
+                        while (!placed && attempts < 100) {
+                            const orientation = Math.random() > 0.5 ? 'horizontal' : 'vertical';
+                            const x = Math.floor(Math.random() * (this.gridSize - (orientation === 'horizontal' ? ship.size : 0)));
+                            const y = Math.floor(Math.random() * (this.gridSize - (orientation === 'vertical' ? ship.size : 0)));
+                            
+                            const cells = this.getShipCells(x, y, ship.size, orientation);
+                            
+                            if (cells && this.canPlaceShip(cells)) {
+                                const shipData = {
+                                    type: typeIndex,
+                                    cells: cells,
+                                    hits: 0
+                                };
+                                
+                                cells.forEach(([cx, cy]) => {
+                                    player.grid[cy][cx] = 1;
+                                });
+                                
+                                player.ships.push(shipData);
+                                placed = true;
+                            }
+                            attempts++;
+                        }
+                    }
+                });
+                
+                this.updateGridDisplay();
+                this.createShipList();
+                this.checkPlacementCompletion();
+            }
+            
+            checkPlacementCompletion() {
+                const totalShips = this.ships.reduce((total, ship) => total + ship.count, 0);
+                if (this.players[this.currentPlayer].ships.length >= totalShips) {
+                    document.getElementById('readyBtn').disabled = false;
+                }
+            }
+            
+            finishPlacement() {
+                const totalShips = this.ships.reduce((total, ship) => total + ship.count, 0);
+                if (this.players[this.currentPlayer].ships.length < totalShips) {
+                    this.showMessage('Разместите все корабли!');
+                    return;
+                }
+                
+                this.players[this.currentPlayer].ready = true;
+                
+                if (this.currentPlayer === 1) {
+                    this.currentPlayer = 2;
+                    this.showMessage(`${this.players[1].name} готов! Теперь ${this.players[2].name} расставляет корабли`);
+                    this.createPlacementGrid();
+                    this.createShipList();
+                    document.getElementById('readyBtn').disabled = true;
+                } else {
+                    this.startBattle();
+                }
+                
+                this.updateDisplay();
+            }
+            
+            startBattle() {
+                this.gamePhase = 'battle';
+                this.currentPlayer = 1;
+                this.createBattleGrid();
+                this.updateDisplay();
+                this.showMessage(`${this.players[1].name}, ваш ход!`);
+            }
+            
+            createBattleGrid() {
+                const gridElement = document.getElementById('enemyGrid');
+                gridElement.innerHTML = '';
+                
+                const enemyPlayer = this.currentPlayer === 1 ? 2 : 1;
+                
+                document.getElementById('enemyTitle').textContent = 
+                    `ПОЛЕ ${this.players[enemyPlayer].name.toUpperCase()}`;
+                
+                for (let y = 0; y < this.gridSize; y++) {
+                    for (let x = 0; x < this.gridSize; x++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.x = x;
+                        cell.dataset.y = y;
+                        
+                        cell.addEventListener('click', () => this.makeShot(x, y));
+                        cell.addEventListener('touchstart', (e) => {
+                            e.preventDefault();
+                            this.makeShot(x, y);
+                        });
+                        
+                        const cellValue = this.players[enemyPlayer].grid[y][x];
+                        if (cellValue === 2) {
+                            cell.classList.add('miss');
+                        } else if (cellValue === 3) {
+                            cell.classList.add('hit');
+                        }
+                        
+                        gridElement.appendChild(cell);
+                    }
+                }
+            }
+            
+            makeShot(x, y) {
+                if (this.gamePhase !== 'battle') return;
+                
+                const enemyPlayer = this.currentPlayer === 1 ? 2 : 1;
+                const cellValue = this.players[enemyPlayer].grid[y][x];
+                
+                if (cellValue === 2 || cellValue === 3) {
+                    this.showMessage('Сюда уже стреляли!');
+                    return;
+                }
+                
+                let hit = false;
+                let shipSunk = false;
+                let sunkShipName = '';
+                
+                if (cellValue === 1) {
+                    hit = true;
+                    this.players[enemyPlayer].grid[y][x] = 3;
+                    
+                    const ship = this.findShipAt(enemyPlayer, x, y);
+                    if (ship) {
+                        ship.hits++;
+                        if (ship.hits === this.ships[ship.type].size) {
+                            shipSunk = true;
+                            sunkShipName = this.ships[ship.type].name;
+                            this.markSunkenShip(enemyPlayer, ship);
+                        }
+                    }
+                    
+                    // Вибрация при попадании
+                    if (tg.HapticFeedback) {
+                        tg.HapticFeedback.impactOccurred('heavy');
+                    }
+                } else {
+                    this.players[enemyPlayer].grid[y][x] = 2;
+                    
+                    // Легкая вибрация при промахе
+                    if (tg.HapticFeedback) {
+                        tg.HapticFeedback.impactOccurred('light');
+                    }
+                }
+                
+                this.updateBattleDisplay();
+                
+                const coordText = `Координаты: ${String.fromCharCode(65 + x)}${y + 1}`;
+                document.getElementById('lastShotCoords').textContent = coordText;
+                
+                let message = `${this.players[this.currentPlayer].name}: `;
+                if (hit) {
+                    message += 'ПОПАДАНИЕ! 💥 ';
+                    if (shipSunk) {
+                        message += `Потоплен ${sunkShipName}! `;
+                    }
+                } else {
+                    message += 'Промах! 💧 ';
+                }
+                
+                if (this.checkWinCondition(enemyPlayer)) {
+                    this.showWinner(this.currentPlayer);
+                    return;
+                }
+                
+                if (!hit) {
+                    message += `Ход переходит к ${this.players[3 - this.currentPlayer].name}`;
+                    this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+                } else {
+                    message += 'Продолжайте стрелять!';
+                }
+                
+                this.showMessage(message);
+                this.updateDisplay();
+                
+                setTimeout(() => {
+                    this.createBattleGrid();
+                }, 100);
+            }
+            
+            findShipAt(playerId, x, y) {
+                return this.players[playerId].ships.find(ship =>
+                    ship.cells.some(([cx, cy]) => cx === x && cy === y)
+                );
+            }
+            
+            markSunkenShip(playerId, ship) {
+                ship.cells.forEach(([x, y]) => {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            
+                            if (nx >= 0 && nx < this.gridSize && ny >= 0 && ny < this.gridSize) {
+                                if (this.players[playerId].grid[ny][nx] === 0) {
+                                    this.players[playerId].grid[ny][nx] = 2;
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            checkWinCondition(playerId) {
+                return this.players[playerId].ships.every(ship =>
+                    ship.hits === this.ships[ship.type].size
+                );
+            }
+            
+            showWinner(winnerId) {
+                this.gamePhase = 'ended';
+                document.getElementById('winnerNameDisplay').textContent = this.players[winnerId].name;
+                this.updateDisplay();
+                
+                // Вибрация при победе
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('success');
+                }
+            }
+            
+            updateGridDisplay() {
+                const gridElement = document.getElementById('placementGrid');
+                const grid = this.players[this.currentPlayer].grid;
+                
+                for (let y = 0; y < this.gridSize; y++) {
+                    for (let x = 0; x < this.gridSize; x++) {
+                        const cell = this.getCellElement(x, y, 'placement');
+                        if (!cell) continue;
+                        
+                        cell.className = 'cell';
+                        if (grid[y][x] === 1) {
+                            cell.classList.add('ship');
+                        }
+                    }
+                }
+            }
+            
+            updateBattleDisplay() {
+                this.createBattleGrid();
+            }
+            
+            getCellElement(x, y, type) {
+                const selector = type === 'placement' ? '#placementGrid' : '#enemyGrid';
+                return document.querySelector(`${selector} .cell[data-x="${x}"][data-y="${y}"]`);
+            }
+            
+            showMessage(text) {
+                if (this.gamePhase === 'placement') {
+                    document.getElementById('placementMessage').textContent = text;
+                } else {
+                    document.getElementById('shotResult').textContent = text;
+                }
+            }
+            
+            pauseGame() {
+                this.gamePhase = 'paused';
+                this.updateDisplay();
+            }
+            
+            resumeGame() {
+                this.gamePhase = 'battle';
+                this.updateDisplay();
+                this.showMessage(`Игра продолжается! Ход ${this.players[this.currentPlayer].name}`);
+            }
+            
+            endGame() {
+                this.showNameScreen();
+            }
+            
+            restartGame() {
+                this.initializeGame();
+            }
+            
+            updateDisplay() {
+                const phaseText = {
+                    'names': 'Введите имена игроков',
+                    'placement': 'Фаза расстановки кораблей',
+                    'battle': 'Фаза боя',
+                    'paused': 'Игра на паузе',
+                    'ended': 'Игра завершена'
+                };
+                document.getElementById('gamePhase').textContent = phaseText[this.gamePhase];
+                
+                document.getElementById('nameScreen').classList.toggle('hidden', this.gamePhase !== 'names');
+                document.getElementById('placementPhase').classList.toggle('hidden', this.gamePhase !== 'placement');
+                document.getElementById('battlePhase').classList.toggle('hidden', this.gamePhase !== 'battle');
+                document.getElementById('pauseScreen').classList.toggle('hidden', this.gamePhase !== 'paused');
+                document.getElementById('winnerScreen').classList.toggle('hidden', this.gamePhase !== 'ended');
+            }
+        }
+
+        // Создаем глобальный объект игры
+        const game = new BattleshipGame();
+    </script>
+</body>
+</html>
